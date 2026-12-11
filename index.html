@@ -263,6 +263,13 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 .fly svg{width:100%;height:100%}
 .msg{min-height:1.6em;font-weight:700;color:var(--ink);opacity:0;transition:opacity .6s}
 .msg.show{opacity:1}
+.doneBox{display:flex;justify-content:center;gap:8px;margin:2px 0 8px}
+.doneBox>div{display:flex;flex-direction:column;align-items:center;padding:4px 6px;border-radius:12px;background:#fff;border:1.5px solid var(--line);flex:1 1 0;max-width:112px;min-width:0}
+.doneBox span{font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
+.doneBox b{font-size:19px;font-weight:900;line-height:1.2;white-space:nowrap}
+.doneBox .tot{background:color-mix(in srgb,var(--sun) 18%,#fff);flex-grow:1.6;max-width:150px}
+.doneBox b small{display:block;font-size:12px;font-weight:800;line-height:1.1}
+.doneBox>div{justify-content:flex-start}
 @media(prefers-reduced-motion:reduce){.coinPlus,.msg{transition:none}}
 .status{font-size:13px;color:var(--mute);margin-top:18px}
 @media(max-width:760px){.top,.row2{grid-template-columns:minmax(0,1fr)}}
@@ -356,6 +363,7 @@ h1{font-size:25px}.sekki b{font-size:17px}.today{font-size:18px!important}.sekki
    <div class="clock" id="clock">0:00</div>
    <div class="sub" id="sub"></div>
    <div class="msg" id="msg" role="status"></div>
+   <div class="doneBox" id="doneBox" hidden></div>
    <div class="btns">
     <button class="big go" id="startBtn">はじめる</button>
     <button class="big fin" id="finBtn" hidden>おわった！</button>
@@ -506,7 +514,9 @@ const DEFAULT_TASKS=[
  {id:'t5',slot:'pm',name:'おかたづけ',icon:'box',color:'#8b96a1',min:10,order:7},
  {id:'t6',name:'はみがき',icon:'tooth',color:'#69a7aa',min:3,order:8,times:2,noSkip:true},
  {id:'todo',slot:'pm',name:'トドえいご',icon:'tablet',color:'#7fa99b',min:0,order:4.4},
- {id:'zkai',slot:'pm',name:'Zかい',icon:'pencil',color:'#a59a7c',min:0,order:4.41},
+ {id:'zdrill',slot:'pm',name:'ドリルZ',icon:'pencil',color:'#a59a7c',min:0,order:4.41,group:'Zかい'},
+ {id:'zebs',slot:'pm',name:'エブスタ',icon:'tablet',color:'#8fa6b8',min:0,order:4.411,group:'Zかい'},
+ {id:'zmirai',slot:'pm',name:'みらい',icon:'star',color:'#b4a3c4',min:0,order:4.412,group:'Zかい'},
  {id:'ort',slot:'pm',name:'ORT',icon:'book',color:'#8fa6b8',min:0,order:4.42},
  {id:'ggl',slot:'pm',name:'GGL',icon:'phone',color:'#b5838d',min:0,order:4.55,date:'2026-12-11',at:'16:15'},
  {id:'masu',slot:'am',name:'10ます けいさん',icon:'math',color:'#9aa978',min:0,order:4.43},
@@ -552,7 +562,7 @@ const mins=ms=>ms/60000;
 const fmtMin=m=>m>=60?Math.floor(m/60)+'時間'+Math.round(m%60)+'分':Math.round(m)+'分';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-let S={tasks:DEFAULT_TASKS.map(t=>({...t})),days:{},running:null,kid:'',sample:false,mig:{te:1,ks:1,soft:1,todo:1,zkai:1,ort:1,masu:1,ggl:1,gglnm:1,gglonce:1,nsk:1,slot:1},snd:'off',disp:'hide',skip:{},showMin:false,chara:'risu',deco:'on',bday:'',wloc:null,events:[]};
+let S={tasks:DEFAULT_TASKS.map(t=>({...t})),days:{},running:null,kid:'',sample:false,mig:{te:1,ks:1,soft:1,todo:1,zkai:1,zdrill:1,zebs:1,zmirai:1,zsplit:1,ort:1,masu:1,ggl:1,gglnm:1,gglonce:1,nsk:1,slot:1},snd:'off',disp:'hide',skip:{},showMin:false,chara:'risu',deco:'on',bday:'',wloc:null,events:[]};
 let sel='t9',period=7,db=null,base='',chain=Promise.resolve(),audio=null,lastDeleted=null;
 
 function makeSample(){
@@ -589,13 +599,15 @@ function migrate(){
  for(const d of DEFAULT_TASKS){const cur=S.tasks.find(t=>t.id===d.id);if(cur){if(d.group&&!cur.group)cur.group=d.group;if(d.id==='t6'&&!cur.times)cur.times=2;cur.order=d.order}else if(!keep.has(d.id))S.tasks.push({...d})}
  return true;
 }
-const NEWIDS=['te','ks','todo','zkai','ort','masu','ggl'];
+const NEWIDS=['te','ks','todo','ort','masu','ggl','zdrill','zebs','zmirai'];
 function addTE(){
  const add=NEWIDS.filter(id=>!(S.mig&&S.mig[id]));
  if(!(S.mig&&S.mig.nsk)){S.mig={...(S.mig||{}),nsk:1};const hm=S.tasks.find(t=>t.id==='t6');if(hm&&!hm.noSkip){hm.noSkip=true;add.push('t6')}}
  if(!(S.mig&&S.mig.gglonce)){S.mig={...(S.mig||{}),gglonce:1};const g=S.tasks.find(t=>t.id==='ggl');if(g&&!g.date){g.date='2026-12-11';g.days=[];add.push('ggl')}}
  if(!(S.mig&&S.mig.gglnm)){S.mig={...(S.mig||{}),gglnm:1};const g=S.tasks.find(t=>t.id==='ggl');if(g&&g.name==='GGL えいご'){g.name='GGL';add.push('ggl')}}
  if(!(S.mig&&S.mig.slot)){S.mig={...(S.mig||{}),slot:1};for(const t of S.tasks){const d=DEFAULT_TASKS.find(x=>x.id===t.id);if(d&&d.slot&&!t.slot){t.slot=d.slot;add.push(t.id)}}}
+ /* Z会を ドリルZ・エブスタ・みらい に分ける（これまでの記録は「Zかい」の名前で残す） */
+ if(!(S.mig&&S.mig.zsplit)){S.mig={...(S.mig||{}),zsplit:1};const z=S.tasks.find(t=>t.id==='zkai');if(z){S.retired={...(S.retired||{}),zkai:'Zかい'};S.tasks=S.tasks.filter(t=>t!==z);del('tasks/zkai');for(const id of ['zdrill','zebs','zmirai']){if(S.tasks.some(t=>t.id===id))continue;const d={...DEFAULT_TASKS.find(t=>t.id===id)};if(z.slot)d.slot=z.slot;if(z.days)d.days=[...z.days];if(z.noSkip)d.noSkip=true;S.tasks.push(d);S.mig[id]=1;add.push(id)}}}
  if(!(S.mig&&S.mig.soft)){S.mig={...(S.mig||{}),soft:1};for(const t of S.tasks)if(SOFT[t.color]){t.color=SOFT[t.color];add.push(t.id)}}
  if(!add.length)return false;
  S.mig={...(S.mig||{})};
@@ -738,20 +750,26 @@ function drawDial(){
  const tk=ymd(new Date()),cnt=dayCount(tk,t.id),nth=cnt+(r?1:0);
  $('nowName').innerHTML=`<span class="ico" style="--c:${esc(t.color)};width:36px;height:36px;border-radius:11px"><svg><use href="#i-${esc(t.icon)}"/></svg></span>${esc(t.name)}`+(r||cnt?`<span class="nth">${times(t)>1?(r?'きょう '+Math.min(nth,times(t))+'かいめ':'きょう '+Math.min(cnt,times(t))+'/'+times(t)+'かい'):(r?(cnt?'つづき':'きょう'):'きょう できた')}</span>`:(times(t)>1?`<span class="nth">1日 ${times(t)}かい</span>`:''));
  $('startBtn').hidden=!!r;$('finBtn').hidden=!r;$('cancelBtn').hidden=!r;
+ {const db=$('doneBox'),L=!r&&lastDone&&lastDone.taskId===t.id?lastDone:null;db.hidden=!L;sub.hidden=!!L;
+  if(L){const k=L.start+'-'+L.end;if(db._k!==k){db._k=k;db.innerHTML=`<div><span>はじめた</span><b>${hm(L.start)}</b></div><div><span>おわった</span><b>${hm(L.end)}</b></div><div class="tot"><span>かかった</span><b>${durOf(L.end-L.start)}</b></div>`}}}
 }
+/* 「おわった！」のあとに出す 時刻と かかった時間 */
+let lastDone=null;
+function durOf(ms){const t=Math.round(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?`${h}じかん<small>${m}ふん</small>`:m?`${m}ふん`+(s?`<small>${s}びょう</small>`:''):`${s}びょう`}
 let wake=null;
 async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){wake=null}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.running)keepAwake(true)});
 function start(){
  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
  goReal();keepAwake(true);
- S.running={taskId:sel,start:Date.now()};beeped=false;saveMeta();render();
+ lastDone=null;S.running={taskId:sel,start:Date.now()};beeped=false;saveMeta();render();
 }
 function finish(){
  const r=S.running;if(!r)return;
+ lastDone=null;
  const end=Date.now(),k=ymd(new Date(r.start));
  S.running=null;
- if(end-r.start>=5000){(S.days[k]=S.days[k]||[]).push({id:uid(),taskId:r.taskId,start:r.start,end});saveDay(k);const t=task(r.taskId),n=dayCount(k,t.id);cheer(t.name,(end-r.start)/1000,times(t)>1?(n>=times(t)?`${Math.min(n,times(t))}かいめ！ きょうの ぶん ぜんぶ できた`:`${n}かいめ できた`):(n>1?'つづきも できたね':''))}
+ if(end-r.start>=5000){(S.days[k]=S.days[k]||[]).push({id:uid(),taskId:r.taskId,start:r.start,end});saveDay(k);lastDone={taskId:r.taskId,start:r.start,end};const t=task(r.taskId),n=dayCount(k,t.id);cheer(t.name,(end-r.start)/1000,times(t)>1?(n>=times(t)?`${Math.min(n,times(t))}かいめ！ きょうの ぶん ぜんぶ できた`:`${n}かいめ できた`):(n>1?'つづきも できたね':''))}
  keepAwake(false);saveMeta();render();
 }
 function cancel(){S.running=null;keepAwake(false);saveMeta();render()}
@@ -793,7 +811,7 @@ function bearSVG(t,run){
  const ground=`<path d="M30 172C34 162 70 158 104 159C140 160 170 164 172 173C173 182 140 188 100 187C62 186 27 181 30 172Z" fill="#ebe5a2" opacity=".85"/>`;
  const tail=`<g class="tail"><path d="M124 150C150 152 172 132 170 104C168 80 152 64 136 70C124 75 122 90 130 99C138 108 144 120 136 136Z" fill="${F}" ${st}/>
   <path d="M137 78C151 82 159 99 155 117C152 129 146 136 139 140C143 125 141 112 134 102C129 94 131 84 137 78Z" fill="${S}"/>
-  <path d="M166 92l7-3M169 106l8 0M166 121l7 4M150 72l4-6" fill="none" ${st}/></g>`;
+  <path d="M147 83C157 92 161 106 158 121" fill="none" stroke="${C}" stroke-width="2.4" stroke-linecap="round" opacity=".75"/></g>`;
  const body=`<path d="M69 141C67 122 83 113 100 114C119 115 131 128 130 147C129 163 114 171 97 170C79 169 70 157 69 141Z" fill="${F}" ${st}/><path d="M85 133C87 124 108 122 112 133C115 146 106 155 96 154C87 153 83 143 85 133Z" fill="${C}"/>`;
  const mouth=talk?`<ellipse class="talk" cx="96" cy="103" rx="3" ry="2.4" fill="${O}"/>`:kind==='tooth'?'':`<path d="M96 98v3M96 101q-3 3-6 1M96 101q3 3 6 1" fill="none" ${st} stroke-width="1.8"/>`;
  const head=`<path d="M58 60C54 47 64 39 73 43C80 46 82 54 77 60Z" fill="${F}" ${st}/><path d="M117 50C120 40 133 40 136 50C138 58 131 63 125 62Z" fill="${F}" ${st}/><path d="M62 55q3-6 9-4M122 49q6-3 10 3" fill="none" ${st} stroke-width="1.6"/>
@@ -802,7 +820,7 @@ function bearSVG(t,run){
   <path d="M59 90C63 108 80 117 96 117C113 117 129 108 133 91C124 100 111 104 97 103C82 103 68 99 59 90Z" fill="${C}"/>
   <path d="M63 96C64 90 74 89 78 94C80 100 74 105 68 104C64 103 62 100 63 96Z" fill="${K}" opacity=".8"/><path d="M114 95C116 89 127 89 129 95C130 101 124 105 119 104C115 103 113 99 114 95Z" fill="${K}" opacity=".8"/>
   <path d="M93 94h6l-3 3z" fill="${O}" ${st} stroke-width="1.2"/>${mouth}
-  <path d="M99 49l2-7M104 50l5-5" fill="none" ${st} stroke-width="1.8"/>`;
+  <path d="M98 47q4-6 10-4" fill="none" ${st} stroke-width="1.6"/>`;
  let tailX=tail,bodyX=body,headX=head,eyes='<g class="blink"><ellipse cx="80" cy="86" rx="4.2" ry="5" fill="#2e1d12"/><ellipse cx="112" cy="86" rx="4.2" ry="5" fill="#2e1d12"/></g>';
  if(ham){tailX='';
   bodyX=`<path d="M78 174C76 170 84 168 88 172C90 176 82 178 78 174ZM112 172C116 168 124 170 122 174C118 178 110 176 112 172Z" fill="#f2a6a6" ${st} stroke-width="1.8"/>`;
@@ -890,7 +908,12 @@ function bearSVG(t,run){
  else if(kind==='box')front=`<circle cx="86" cy="122" r="8" fill="${c}" ${st}/><rect x="100" y="112" width="13" height="13" rx="2" fill="#a99bd0" ${st}/><path d="M64 130h70v36H64z" fill="#d9b27a" ${st}/><path d="M64 130l10-10h50l10 10" fill="#e8c999" ${st}/>`+paw(64,140,'tap')+paw(134,140,'tap tap2');
  else if(kind==='tooth')front=`<g class="brush"><path d="M104 99l26 22" stroke="${O}" stroke-width="9" stroke-linecap="round"/><path d="M104 99l26 22" stroke="${c}" stroke-width="5.5" stroke-linecap="round"/><rect x="95" y="92" width="13" height="7" rx="2" fill="#fff" ${st} stroke-width="1.6" transform="rotate(40 101 95)"/>${paw(129,120)}</g>${paw(72,138)}`;
  else front=`<path class="sway" d="M98 110l7 13 14 2-10 10 2 14-13-7-13 7 2-14-10-10 14-2z" fill="#e6c766" ${st}/>${paw(78,138)}${paw(118,138)}`;
- return `<defs><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g class="bear${run?' anim':''}"${sp==='shima'||sp==='pen'?'':' filter="url(#wob)"'}>${ground}${tailX}${hamLike?'':bodyX}${headX}${hamLike?bodyX:''}${front}</g><g class="bear">${eyes}</g>`;
+ /* 取り組み中は 伏し目（手元を見ている顔） */
+ if(run){const pts=[...eyes.matchAll(/<(?:circle|ellipse) cx="([\d.]+)" cy="([\d.]+)"\s+rx?="([\d.]+)"/g)].map(m=>[+m[1],+m[2],+m[3]]);
+  if(pts.length===1)pts.push([200-pts[0][0],pts[0][1]+1,pts[0][2]]);
+  const col=(eyes.match(/fill="(#[0-9a-fA-F]+)"/)||[])[1]||'#2e1d12';
+  eyes=pts.map(([x,y,r])=>`<path d="M${x-r*1.25} ${y+1.5}Q${x} ${y+r*1.2+1.5} ${x+r*1.25} ${y+1.5}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/>`).join('')}
+ return `<defs><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g class="bear${run?' anim':''}"${sp==='shima'||sp==='pen'||sp==='risu'?'':' filter="url(#wob)"'}>${ground}${tailX}${hamLike?'':bodyX}${headX}${hamLike?bodyX:''}${front}</g><g class="bear">${eyes}</g>`;
 }
 
 /* ---------- kid views ---------- */
@@ -1154,7 +1177,7 @@ function openTask(id){
 $('pColor').addEventListener('change',e=>{for(const s of $('pIcon').querySelectorAll('span'))s.style.background=e.target.value});
 $('tf').addEventListener('submit',e=>{
  e.preventDefault();goReal();
- const v={name:$('tName').value.trim()||'やること',icon:(document.querySelector('[name=ic]:checked')||{}).value||'star',color:(document.querySelector('[name=co]:checked')||{}).value||COLORS[0],min:$('tMin').value.trim()===''?0:Math.max(1,Math.min(240,Math.round(+$('tMin').value)||0)),times:Math.max(1,Math.min(10,Math.round(+$('tTimes').value||1))),group:$('tHw').checked?HW:'',days:(()=>{const a=[...document.querySelectorAll('#tDays input:checked')].map(x=>+x.value);return a.length&&a.length<7?a:[]})(),at:$('tAt').value||'',slot:$('tSlot').value||'',date:$('tOnce').value||'',noSkip:!$('tSkip').checked};
+ const v={name:$('tName').value.trim()||'やること',icon:(document.querySelector('[name=ic]:checked')||{}).value||'star',color:(document.querySelector('[name=co]:checked')||{}).value||COLORS[0],min:$('tMin').value.trim()===''?0:Math.max(1,Math.min(240,Math.round(+$('tMin').value)||0)),times:Math.max(1,Math.min(10,Math.round(+$('tTimes').value||1))),group:$('tHw').checked?HW:(editing?(editing.group&&editing.group!==HW?editing.group:''):(openGroup&&openGroup!==HW?openGroup:'')),days:(()=>{const a=[...document.querySelectorAll('#tDays input:checked')].map(x=>+x.value);return a.length&&a.length<7?a:[]})(),at:$('tAt').value||'',slot:$('tSlot').value||'',date:$('tOnce').value||'',noSkip:!$('tSkip').checked};
  if(editing)Object.assign(editing,v);else{editing={id:uid(),order:Math.max(0,...S.tasks.map(t=>t.order))+1,...v};S.tasks.push(editing);sel=editing.id}
  saveTask(editing);$('dlg').close();render();
 });
