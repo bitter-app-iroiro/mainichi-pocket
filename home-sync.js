@@ -27,7 +27,7 @@ window.homeSync=async()=>{
   if(o.del){delete next[o.p];return}
   const old=next[o.p];
   if(old&&o.p.startsWith('days/')){const m=new Map((old.sessions||[]).map(x=>[x.id,x]));(o.d.sessions||[]).forEach(x=>m.set(x.id,x));next[o.p]={...o.d,sessions:[...m.values()].sort((a,b)=>(a.start||0)-(b.start||0))};return}
-  if(old&&o.p==='meta/state'){next[o.p]={...o.d,tomb:{...(old.tomb||{}),...(o.d.tomb||{})}};return}
+  if(old&&o.p==='meta/state'){next[o.p]={...o.d,tomb:{...(old.tomb||{}),...(o.d.tomb||{})},sleep:{...(old.sleep||{}),...(o.d.sleep||{})}};return}
   next[o.p]=o.d}
  let q=[],timer=null,busy=false;
  const schedule=()=>{clearTimeout(timer);timer=setTimeout(commit,2000)};
